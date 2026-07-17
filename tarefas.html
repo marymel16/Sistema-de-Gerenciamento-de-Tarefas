@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de Gerenciamento de Tarefas</title>
+
+  <!-- Bootstrap 5.3.8 via CDN -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+
+  <style>
+    body { background-color: #f4f6f9; }
+    .card-header h5 { margin: 0; }
+    td.descricao { max-width: 320px; }
+  </style>
+</head>
+<body>
+
+  <!-- NavBar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">
+        <i class="bi bi-check2-square"></i> Sistema de Gerenciamento de Tarefas
+      </a>
+    </div>
+  </nav>
+
+  <div class="container my-5">
+    <div class="card shadow-sm">
+      <div class="card-header d-flex justify-content-between align-items-center bg-white">
+        <h5>Lista de Tarefas</h5>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalTarefa" onclick="novaTarefa()">
+          <i class="bi bi-plus-lg"></i> Nova Tarefa
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Título</th>
+                <th scope="col">Descrição</th>
+                <th scope="col">Status</th>
+                <th scope="col">Data</th>
+                <th scope="col" class="text-end">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaTarefas">
+              <!-- linhas geradas via JS -->
+            </tbody>
+          </table>
+        </div>
+        <p id="mensagemVazia" class="text-muted text-center d-none">Nenhuma tarefa cadastrada ainda.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Nova Tarefa / Editar Tarefa -->
+  <div class="modal fade" id="modalTarefa" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form id="formTarefa">
+          <div class="modal-header">
+            <h5 class="modal-title" id="modalTituloLabel">Nova Tarefa</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="tarefaId">
+
+            <div class="mb-3">
+              <label for="tituloTarefa" class="form-label">Título</label>
+              <input type="text" class="form-control" id="tituloTarefa" placeholder="Digite o título" required>
+            </div>
+
+            <div class="mb-3">
+              <label for="descricaoTarefa" class="form-label">Descrição</label>
+              <textarea class="form-control" id="descricaoTarefa" rows="3" placeholder="Digite a descrição da tarefa"></textarea>
+            </div>
+
+            <div class="mb-3">
+              <label for="statusTarefa" class="form-label">Status</label>
+              <select class="form-select" id="statusTarefa">
+                <option value="A Fazer">A Fazer</option>
+                <option value="Em Progresso">Em Progresso</option>
+                <option value="Concluído">Concluído</option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-success">Salvar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap Bundle JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    /*
+      Modelo de classe (baseado no diagrama de classes / protótipo):
+
+      class Tarefa {
+        int id
+        string titulo
+        string descricao
+        string status   // "A Fazer" | "Em Progresso" | "Concluído"
+        Date dataCriacao
+      }
+    */
+
+    let tarefas = [];
+    let proximoId = 1;
+
+    // Retorna a classe de cor do badge de acordo com o status
+    function corStatus(status) {
+      switch (status) {
+        case "A Fazer": return "primary";
+        case "Em Progresso": return "warning text-dark";
+        case "Concluído": return "success";
+        default: return "secondary";
+      }
+    }
+
+    // Formata a data no padrão dd/mm/aaaa
+    function formatarData(data) {
+      return data.toLocaleDateString('pt-BR');
+    }
+
+    // Renderiza a tabela com base no array "tarefas"
+    function renderizarTabela() {
+      const corpoTabela = document.getElementById('tabelaTarefas');
+      const mensagemVazia = document.getElementById('mensagemVazia');
+      corpoTabela.innerHTML = '';
+
+      if (tarefas.length === 0) {
+        mensagemVazia.classList.remove('d-none');
+        return;
+      }
+      mensagemVazia.classList.add('d-none');
+
+      tarefas.forEach((tarefa, index) => {
+        const linha = document.createElement('tr');
+        linha.innerHTML = `
+          <th scope="row">${index + 1}</th>
+          <td>${tarefa.titulo}</td>
+          <td class="descricao">${tarefa.descricao || '<span class="text-muted">—</span>'}</td>
+          <td><span class="badge bg-${corStatus(tarefa.status)}">${tarefa.status}</span></td>
+          <td>${formatarData(tarefa.dataCriacao)}</td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-outline-primary me-1" onclick="editarTarefa(${tarefa.id})" title="Editar">
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-danger" onclick="excluirTarefa(${tarefa.id})" title="Excluir">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        `;
+        corpoTabela.appendChild(linha);
+      });
+    }
+
+    // Prepara o modal para criação de uma nova tarefa
+    function novaTarefa() {
+      document.getElementById('formTarefa').reset();
+      document.getElementById('tarefaId').value = '';
+      document.getElementById('modalTituloLabel').textContent = 'Nova Tarefa';
+    }
+
+    // Prepara o modal para edição de uma tarefa existente
+    function editarTarefa(id) {
+      const tarefa = tarefas.find(t => t.id === id);
+      if (!tarefa) return;
+
+      document.getElementById('tarefaId').value = tarefa.id;
+      document.getElementById('tituloTarefa').value = tarefa.titulo;
+      document.getElementById('descricaoTarefa').value = tarefa.descricao;
+      document.getElementById('statusTarefa').value = tarefa.status;
+      document.getElementById('modalTituloLabel').textContent = 'Editar Tarefa';
+
+      const modal = new bootstrap.Modal(document.getElementById('modalTarefa'));
+      modal.show();
+    }
+
+    // Remove uma tarefa da lista
+    function excluirTarefa(id) {
+      if (confirm('Deseja realmente excluir esta tarefa?')) {
+        tarefas = tarefas.filter(t => t.id !== id);
+        renderizarTabela();
+      }
+    }
+
+    // Submissão do formulário: cria ou atualiza uma tarefa
+    document.getElementById('formTarefa').addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      const id = document.getElementById('tarefaId').value;
+      const titulo = document.getElementById('tituloTarefa').value.trim();
+      const descricao = document.getElementById('descricaoTarefa').value.trim();
+      const status = document.getElementById('statusTarefa').value;
+
+      if (!titulo) return;
+
+      if (id) {
+        // edição
+        const tarefa = tarefas.find(t => t.id === parseInt(id));
+        tarefa.titulo = titulo;
+        tarefa.descricao = descricao;
+        tarefa.status = status;
+      } else {
+        // criação
+        tarefas.push({
+          id: proximoId++,
+          titulo: titulo,
+          descricao: descricao,
+          status: status,
+          dataCriacao: new Date()
+        });
+      }
+
+      renderizarTabela();
+
+      const modalEl = document.getElementById('modalTarefa');
+      bootstrap.Modal.getInstance(modalEl).hide();
+    });
+
+    // Dados de exemplo (equivalente ao protótipo apresentado)
+    tarefas.push(
+      { id: proximoId++, titulo: 'Criar wireframe do sistema', descricao: 'Desenhar o layout inicial com navegação e quadro Kanban', status: 'Concluído', dataCriacao: new Date('2026-05-28') },
+      { id: proximoId++, titulo: 'Implementar formulário de tarefas', descricao: 'Criar formulário para adicionar novas tarefas ao sistema', status: 'Em Progresso', dataCriacao: new Date('2026-05-28') },
+      { id: proximoId++, titulo: 'Adicionar funcionalidade de arrastar e soltar', descricao: 'Permitir mover tarefas entre colunas', status: 'A Fazer', dataCriacao: new Date('2026-05-28') }
+    );
+
+    renderizarTabela();
+  </script>
+
+</body>
+</html>
